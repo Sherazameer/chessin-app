@@ -1,0 +1,40 @@
+name: chess_app
+description: "Chess game with Django backend"
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  dio: ^5.4.0
+  dio_cookie_manager: ^3.1.0
+  cookie_jar: ^4.0.8
+  path_provider: ^2.1.1
+
+  flutter:
+    sdk: flutter
+
+  # === API & Storage ===
+  http: ^1.2.0
+  shared_preferences: ^2.2.2
+  provider: ^6.1.1
+
+  # === WebSocket ===
+  web_socket_channel: ^3.0.3
+
+  # === Default ===
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - lib/images/
