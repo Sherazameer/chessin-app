@@ -16,11 +16,14 @@ class Time {
   int get whiteTime => _whiteTime;
   int get blackTime => _blackTime;
 
-  void updateTimeDisplay(TimeState? state) {
+  void updateTimeDisplay(
+    TimeState? state, {
+    String? fallbackActivePlayer,
+  }) {
     if (state == null) return;
     _whiteTime = state.whiteTime;
     _blackTime = state.blackTime;
-    _activePlayer = state.activePlayer;
+    _activePlayer = state.activePlayer ?? fallbackActivePlayer;
     onUpdate?.call(_whiteTime, _blackTime);
   }
 

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:chess_app/src/theme/theme.dart';
 import 'package:chess_app/src/providers/chess_game_provider.dart';
 import 'package:chess_app/src/WebSocket/WebSocket.dart';
+import 'package:chess_app/src/widgets/board/chess_board.dart';
+import 'package:chess_app/src/widgets/board/player_bar.dart';
+import 'package:chess_app/src/widgets/board/board_action_button.dart';
+import 'package:chess_app/src/widgets/board/move_history_bar.dart';
 
 class GameBoardPage extends StatelessWidget {
   final String gameId;
@@ -36,7 +41,9 @@ class _GameBoardViewState extends State<_GameBoardView> {
       game.onAskPromotion = () => showDialog<String>(
             context: context,
             builder: (dialogContext) => AlertDialog(
-              title: const Text('Promote Pawn'),
+              backgroundColor: AppTheme.lightBlue,
+              title: const Text('Promote Pawn',
+                  style: TextStyle(color: AppTheme.primaryBlue)),
               content: Wrap(
                 spacing: 8,
                 children: ['q', 'r', 'b', 'n']
@@ -60,168 +67,139 @@ class _GameBoardViewState extends State<_GameBoardView> {
         final board = game.currentBoardState?.board;
         if (board == null) {
           return const Scaffold(
-            backgroundColor: Color(0xFF06130E),
+            backgroundColor: AppTheme.bgBottom,
             body: Center(
-                child: CircularProgressIndicator(color: Color(0xFFE5C76B))),
+                child: CircularProgressIndicator(color: AppTheme.primaryBlue)),
           );
         }
 
-        return Scaffold(
-          backgroundColor: const Color(0xFF06130E),
-          body: SafeArea(
-            child: Column(
-              children: [
-                // Opponent time + name
-                _playerBar('Opponent', game.blackTime, false),
-                const SizedBox(height: 8),
+        final isWhiteTurn = game.currentBoardState?.currentPlayer == 'white';
 
-                // Board
-                Expanded(
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: Container(
-                        margin: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                              color: const Color(0xFFE5C76B), width: 4),
+        return Scaffold(
+          backgroundColor: AppTheme.bgBottom,
+          body: AppTheme.background(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  // Top Player Bar (Opponent)
+
+                  PlayerBar(
+                    name: 'Magnus',
+                    rating: 2150,
+                    seconds: game.blackTime,
+                    isMe: false,
+                    isActiveTurn: !isWhiteTurn,
+                    statusText: isWhiteTurn
+                        ? 'Your turn • Move as White'
+                        : 'Opponent turn • Move as Black',
+                  ),
+                  // Move History Bar
+                  const MoveHistoryBar(),
+                  const SizedBox(height: 6),
+
+                  // Board with frame/glow
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.95),
+                                width: 3,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white.withOpacity(0.55),
+                                  blurRadius: 16,
+                                  spreadRadius: 1,
+                                ),
+                                BoxShadow(
+                                  color: AppTheme.primaryBlue.withOpacity(0.28),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ChessBoard(
+                              board: board,
+                              selectedX: game.selectedPiece?[0],
+                              selectedY: game.selectedPiece?[1],
+                              possibleMoves: game.possibleMoves,
+                              onSquareTap: game.handleSquareTap,
+                            ),
+                          ),
                         ),
-                        child: _buildBoard(context, game, board),
                       ),
                     ),
                   ),
-                ),
 
-                // My time + name
-                _playerBar('You', game.whiteTime, true),
-                const SizedBox(height: 8),
+                  // Move History Bar
+                  const MoveHistoryBar(),
 
-                // Actions
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: game.handleResign,
-                      icon: const Icon(Icons.flag),
-                      label: const Text('Resign'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 15),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildBoard(
-      BuildContext context, ChessGameProvider game, List<List<String?>> board) {
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        // ✅ FIX: board ka actual size LayoutBuilder se lo, context se nahi
-        final cellW = constraints.maxWidth / 8;
-        final cellH = constraints.maxHeight / 8;
-
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
-            final local = details.localPosition;
-            final x = (local.dx / cellW).floor().clamp(0, 7);
-            final y = (local.dy / cellH).floor().clamp(0, 7);
-            game.handleSquareTap(x, y);
-          },
-          child: GridView.builder(
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 64,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 8,
-            ),
-            itemBuilder: (context, index) {
-              final x = index % 8;
-              final y = index ~/ 8; // y = 0 top … 7 bottom
-
-              // ✅ FIX: orientation — white BOTTOM (standard chess)
-              final backendY = 7 - y;
-              final piece = board[backendY][x];
-
-              final isLight = (x + y) % 2 == 0;
-              final isSelected = game.selectedPiece != null &&
-                  game.selectedPiece![0] == x &&
-                  game.selectedPiece![1] == backendY;
-              final isPossible =
-                  game.possibleMoves.any((m) => m[0] == x && m[1] == backendY);
-
-              return Container(
-                color: isSelected
-                    ? Colors.amber
-                    : isPossible
-                        ? Colors.green.withOpacity(0.5)
-                        : isLight
-                            ? const Color(0xFFEADFC8)
-                            : const Color(0xFF6B8A76),
-                child: Center(
-                  child: Text(
-                    _symbol(piece),
-                    style: const TextStyle(fontSize: 34),
+                  // Bottom Player Bar (You)
+                  PlayerBar(
+                    name: 'Alex (You)',
+                    rating: 1842,
+                    seconds: game.whiteTime,
+                    isMe: true,
+                    isActiveTurn: isWhiteTurn,
+                    statusText: isWhiteTurn
+                        ? 'Your turn • Move as White'
+                        : 'Opponent turn • Move as Black',
                   ),
-                ),
-              );
-            },
+                  const SizedBox(height: 8),
+
+                  // Action Buttons Row
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        BoardActionButton(
+                          icon: Icons.flag,
+                          label: 'Resign',
+                          onTap: game.handleResign,
+                        ),
+                        BoardActionButton(
+                          icon: Icons.handshake,
+                          label: 'Draw Offer',
+                          onTap: () {},
+                        ),
+                        BoardActionButton(
+                          icon: Icons.undo,
+                          label: 'Undo',
+                          onTap: () {},
+                        ),
+                        BoardActionButton(
+                          icon: Icons.redo,
+                          label: 'Redo',
+                          onTap: () {},
+                        ),
+                        BoardActionButton(
+                          icon: Icons.chat_bubble_outline,
+                          label: 'Chat',
+                          onTap: () {},
+                        ),
+                        BoardActionButton(
+                          icon: Icons.settings,
+                          label: 'Settings',
+                          onTap: () {},
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
           ),
         );
       },
-    );
-  }
-
-  String _symbol(String? piece) {
-    // ✅ FIX: null/empty guard
-    if (piece == null || piece.isEmpty) return '';
-    const map = {
-      'K': '♔',
-      'Q': '♕',
-      'R': '♖',
-      'B': '♗',
-      'N': '♘',
-      'P': '♙',
-      'k': '♚',
-      'q': '♛',
-      'r': '♜',
-      'b': '♝',
-      'n': '♞',
-      'p': '♟',
-    };
-    return map[piece] ?? '';
-  }
-
-  Widget _playerBar(String name, int seconds, bool isMe) {
-    final m = (seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1711),
-        borderRadius: BorderRadius.circular(10),
-        border:
-            Border.all(color: isMe ? const Color(0xFFE5C76B) : Colors.white12),
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-              backgroundColor: Colors.grey,
-              child: Icon(Icons.person, color: Colors.white)),
-          const SizedBox(width: 10),
-          Text(name, style: const TextStyle(color: Colors.white)),
-          const Spacer(),
-          Text('$m:$s',
-              style: const TextStyle(
-                  color: Color(0xFFE5C76B),
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
-        ],
-      ),
     );
   }
 }

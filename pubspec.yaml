@@ -25,6 +25,9 @@ dependencies:
   # === WebSocket ===
   web_socket_channel: ^3.0.3
 
+  # === Header Pin View ===
+  header_pin_view: ^1.0.0
+
   # === Default ===
   cupertino_icons: ^1.0.8
 

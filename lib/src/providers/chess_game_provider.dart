@@ -107,6 +107,7 @@ class ChessGameProvider extends ChangeNotifier {
 
   void _onResignResult(Map<String, dynamic> p) {
     isLoading = false;
+    timeService.stopTimeUpdate();
     statusMessage = 'Game over — opponent resigned';
     notifyListeners();
   }
@@ -117,10 +118,32 @@ class ChessGameProvider extends ChangeNotifier {
   void _renderBoard(BoardState boardState) {
     timeService.stopTimeUpdate();
     currentBoardState = boardState;
-    statusMessage =
-        'Current: ${boardState.currentPlayer}${boardState.inCheck ? " (Check!)" : ""}';
-    timeService.updateTimeDisplay(boardState.timeState);
-    timeService.startTimeUpdate();
+    final gameOverState = boardState.gameOverState;
+    if (boardState.gameOver == true && gameOverState != null) {
+      switch (gameOverState.reason) {
+        case 'timeout':
+          statusMessage = 'Time out — ${gameOverState.winner ?? 'draw'} wins';
+          break;
+        case 'checkmate':
+          statusMessage =
+              'Checkmate — ${gameOverState.winner ?? 'opponent'} wins';
+          break;
+        default:
+          statusMessage = 'Game over: ${gameOverState.reason}';
+      }
+    } else {
+      statusMessage =
+          'Current: ${boardState.currentPlayer}${boardState.inCheck ? " (Check!)" : ""}';
+    }
+    timeService.updateTimeDisplay(
+      boardState.timeState,
+      fallbackActivePlayer: boardState.currentPlayer,
+    );
+    if (boardState.gameOver == true) {
+      timeService.stopTimeUpdate();
+    } else {
+      timeService.startTimeUpdate();
+    }
     notifyListeners();
   }
 

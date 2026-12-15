@@ -1,5 +1,9 @@
+// lib/pages/lobby_page.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:header_pin_view/header_pin_view.dart';
+import 'package:chess_app/src/theme/theme.dart';
+import 'package:chess_app/src/widgets/layout/app_header.dart';
 import 'package:chess_app/src/providers/lobby_provider.dart';
 import 'package:chess_app/src/pages/game_board_page.dart';
 
@@ -35,7 +39,6 @@ class _LobbyPageState extends State<LobbyPage> {
     _isNavigating = true;
     final gameId = lobby.activeGameId!;
 
-    // ✅ FIX: reset pehle (re-entrancy avoid), navigation baad mein
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         _isNavigating = false;
@@ -45,9 +48,7 @@ class _LobbyPageState extends State<LobbyPage> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => GameBoardPage(gameId: gameId)),
-      ).whenComplete(() {
-        _isNavigating = false;
-      });
+      ).whenComplete(() => _isNavigating = false);
     });
   }
 
@@ -62,50 +63,104 @@ class _LobbyPageState extends State<LobbyPage> {
     return Consumer<LobbyProvider>(
       builder: (context, lobby, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFF06130E),
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            title:
-                const Text('Lobby', style: TextStyle(color: Color(0xFFE5C76B))),
-          ),
-          body: Column(
-            children: [
-              ...['3+0', '5+0', '10+0'].map((tc) => ListTile(
-                    title:
-                        Text(tc, style: const TextStyle(color: Colors.white)),
-                    trailing: lobby.selectedTimeControl == tc
-                        ? const Icon(Icons.check, color: Color(0xFFE5C76B))
-                        : null,
-                    onTap: () => lobby.selectTimeControl(tc),
-                  )),
-              const Spacer(),
-              if (lobby.state == LobbyState.waiting)
-                const CircularProgressIndicator(color: Color(0xFFE5C76B)),
-              if (lobby.errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(lobby.errorMessage!,
-                      style: const TextStyle(color: Colors.red)),
+          backgroundColor: AppTheme.bgBottom,
+          body: AppTheme.background(
+            child: SafeArea(
+              bottom: false,
+              child: HeaderPinnedView(
+                // Pinned header: AppHeader
+                sliverPersistentHeader: AppHeader(
+                  title: 'Lobby',
+                  onMenuTap: () => Navigator.pop(context),
                 ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE5C76B),
-                  foregroundColor: Colors.black,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
-                ),
-                onPressed: lobby.state == LobbyState.waiting
-                    ? lobby.cancelSearch
-                    : lobby.findOpponent,
-                child: Text(lobby.state == LobbyState.waiting
-                    ? 'Cancel Search'
-                    : 'Find Opponent'),
+                sliverPersistentHeaderHeight: AppTheme.headerHeight,
+                // Main header: khali
+                headerSliverBuilder: const SizedBox.shrink(),
+                // Body: scrollable content
+                body: _buildBody(context, lobby),
               ),
-              const Spacer(),
-            ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  // ==================== BODY ====================
+  Widget _buildBody(BuildContext context, LobbyProvider lobby) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        children: [
+          // Time controls
+          ...['3+0', '5+0', '10+0'].map((tc) {
+            final selected = lobby.selectedTimeControl == tc;
+            return GestureDetector(
+              onTap: () => lobby.selectTimeControl(tc),
+              child: GlassCard(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                radius: 14,
+                child: Row(
+                  children: [
+                    Icon(Icons.timer_outlined,
+                        color: selected
+                            ? AppTheme.primaryBlue
+                            : AppTheme.textMuted),
+                    const SizedBox(width: 12),
+                    Text(tc,
+                        style: TextStyle(
+                            color: selected
+                                ? AppTheme.primaryBlue
+                                : AppTheme.textDark,
+                            fontSize: 16,
+                            fontWeight:
+                                selected ? FontWeight.bold : FontWeight.w500)),
+                    const Spacer(),
+                    if (selected)
+                      const Icon(Icons.check_circle,
+                          color: AppTheme.primaryBlue),
+                  ],
+                ),
+              ),
+            );
+          }),
+
+          const SizedBox(height: 24),
+
+          // Waiting indicator
+          if (lobby.state == LobbyState.waiting)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: CircularProgressIndicator(color: AppTheme.primaryBlue),
+            ),
+
+          // Error message
+          if (lobby.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Text(lobby.errorMessage!,
+                  style: const TextStyle(color: Colors.redAccent)),
+            ),
+
+          // Find Opponent button
+          GradientButton(
+            label: lobby.state == LobbyState.waiting
+                ? 'Cancel Search'
+                : 'Find Opponent',
+            radius: 30,
+            fontSize: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+            width: null,
+            onTap: lobby.state == LobbyState.waiting
+                ? lobby.cancelSearch
+                : lobby.findOpponent,
+          ),
+
+          const SizedBox(height: 24),
+        ],
+      ),
     );
   }
 }

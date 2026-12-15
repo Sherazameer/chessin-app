@@ -48,15 +48,50 @@ class TimeState {
   final int blackTime;
   final String? activePlayer;
 
-  TimeState({required this.whiteTime, required this.blackTime, this.activePlayer});
+  TimeState({
+    required this.whiteTime,
+    required this.blackTime,
+    this.activePlayer,
+  });
 
   factory TimeState.fromJson(Map<String, dynamic>? json) {
-    if (json == null) return TimeState(whiteTime: 0, blackTime: 0);
+    if (json == null) {
+      return TimeState(whiteTime: 0, blackTime: 0);
+    }
+
+    // New nested shape: { white: {time_remaining, is_active}, black: {...} }
+    final white = json['white'];
+    final black = json['black'];
+
+    if (white is Map || black is Map) {
+      final wRem = _toSeconds(white?['time_remaining']);
+      final bRem = _toSeconds(black?['time_remaining']);
+
+      String? active;
+      if (white?['is_active'] == true) active = 'white';
+      if (black?['is_active'] == true) active = 'black';
+
+      return TimeState(
+        whiteTime: wRem,
+        blackTime: bRem,
+        activePlayer: active,
+      );
+    }
+
+    // Legacy flat shape fallback (white_time, black_time, active_player)
     return TimeState(
-      whiteTime: json['white_time'] ?? 0,
-      blackTime: json['black_time'] ?? 0,
-      activePlayer: json['active_player'],
+      whiteTime: _toSeconds(json['white_time']),
+      blackTime: _toSeconds(json['black_time']),
+      activePlayer: json['active_player']?.toString(),
     );
+  }
+
+  static int _toSeconds(dynamic v) {
+    if (v == null) return 0;
+    if (v is int) return v;
+    if (v is double) return v.round();
+    if (v is String) return double.tryParse(v)?.round() ?? 0;
+    return 0;
   }
 }
 
