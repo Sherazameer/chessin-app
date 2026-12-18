@@ -154,9 +154,16 @@ class BoardState {
     bool? gameOverBool;
     if (gameOverJson is bool) {
       gameOverBool = gameOverJson;
+      final gosJson = json['game_over_state'];
+      if (gameOverBool == true && gosJson is Map) {
+        gos = GameOverState.fromJson(Map<String, dynamic>.from(gosJson));
+      }
     } else if (gameOverJson is Map) {
-      gos = GameOverState.fromJson(Map<String, dynamic>.from(gameOverJson));
-      gameOverBool = true;
+      final innerBool = gameOverJson['game_over'];
+      gameOverBool = innerBool == true;
+      if (gameOverBool == true) {
+        gos = GameOverState.fromJson(Map<String, dynamic>.from(gameOverJson));
+      }
     }
 
     final historyRaw = json['move_history'] as List? ?? [];

@@ -116,8 +116,15 @@ class ChessGameProvider extends ChangeNotifier {
   // RENDER
   // ================================================================
   void _renderBoard(BoardState boardState) {
-    timeService.stopTimeUpdate();
     currentBoardState = boardState;
+    _logClock(
+      '[clock][game=$gameId][provider] board update '
+      'currentPlayer=${boardState.currentPlayer} '
+      'white=${boardState.timeState.whiteTime}s '
+      'black=${boardState.timeState.blackTime}s '
+      'backendActive=${boardState.timeState.activePlayer} '
+      'gameOver=${boardState.gameOver}',
+    );
     final gameOverState = boardState.gameOverState;
     if (boardState.gameOver == true && gameOverState != null) {
       switch (gameOverState.reason) {
@@ -140,11 +147,21 @@ class ChessGameProvider extends ChangeNotifier {
       fallbackActivePlayer: boardState.currentPlayer,
     );
     if (boardState.gameOver == true) {
+      _logClock(
+        '[clock][game=$gameId][provider] game over; stopping local clock '
+        'reason=${gameOverState?.reason}',
+      );
       timeService.stopTimeUpdate();
     } else {
+      _logClock(
+          '[clock][game=$gameId][provider] active game; starting local clock');
       timeService.startTimeUpdate();
     }
     notifyListeners();
+  }
+
+  void _logClock(String message) {
+    if (kDebugMode) debugPrint(message);
   }
 
   // ================================================================
